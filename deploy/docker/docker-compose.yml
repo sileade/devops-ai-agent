@@ -1,0 +1,137 @@
+version: '3.8'
+
+services:
+  # DevOps AI Agent
+  agent:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    container_name: devops-ai-agent
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # LLM Settings
+      - LLM_PROVIDER=${LLM_PROVIDER:-openai}
+      - LLM_MODEL=${LLM_MODEL:-gpt-4.1-mini}
+      - LLM_OPENAI_API_KEY=${OPENAI_API_KEY}
+      - LLM_OLLAMA_BASE_URL=http://ollama:11434
+      
+      # Knowledge Base
+      - KB_CHROMA_HOST=chromadb
+      - KB_CHROMA_PORT=8000
+      - KB_POSTGRES_HOST=postgres
+      - KB_POSTGRES_PORT=5432
+      - KB_POSTGRES_USER=devops_agent
+      - KB_POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-changeme}
+      - KB_POSTGRES_DB=devops_knowledge
+      
+      # Escalation
+      - ESCALATION_MAX_RETRIES=${MAX_RETRIES:-10}
+      - ESCALATION_REDIS_HOST=redis
+      - ESCALATION_REDIS_PORT=6379
+      - ESCALATION_SLACK_ENABLED=${SLACK_ENABLED:-false}
+      - ESCALATION_SLACK_BOT_TOKEN=${SLACK_BOT_TOKEN}
+      - ESCALATION_SLACK_CHANNEL=${SLACK_CHANNEL:-#devops-alerts}
+      - ESCALATION_TELEGRAM_ENABLED=${TELEGRAM_ENABLED:-false}
+      - ESCALATION_TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - ESCALATION_TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
+      
+      # Kubernetes
+      - K8S_IN_CLUSTER=false
+      
+      # Agent
+      - AGENT_APP_BRANCH=${APP_BRANCH:-main}
+      - AGENT_LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - ~/.kube:/home/agent/.kube:ro
+    depends_on:
+      - postgres
+      - redis
+      - chromadb
+    networks:
+      - devops-ai-network
+
+  # PostgreSQL for metadata storage
+  postgres:
+    image: postgres:16-alpine
+    container_name: devops-ai-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=devops_agent
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-changeme}
+      - POSTGRES_DB=devops_knowledge
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - devops-ai-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devops_agent -d devops_knowledge"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for retry counters and caching
+  redis:
+    image: redis:7-alpine
+    container_name: devops-ai-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - devops-ai-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ChromaDB for vector storage
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: devops-ai-chromadb
+    restart: unless-stopped
+    environment:
+      - ANONYMIZED_TELEMETRY=false
+    volumes:
+      - chroma_data:/chroma/chroma
+    ports:
+      - "8000:8000"
+    networks:
+      - devops-ai-network
+
+  # Ollama for local LLM (optional)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: devops-ai-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    networks:
+      - devops-ai-network
+    profiles:
+      - local-llm
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  postgres_data:
+  redis_data:
+  chroma_data:
+  ollama_data:
+
+networks:
+  devops-ai-network:
+    driver: bridge

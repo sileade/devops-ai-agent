@@ -1,0 +1,151 @@
+# DevOps AI Agent Helm Chart Values
+
+# Number of agent replicas
+replicaCount: 1
+
+image:
+  repository: devops-ai-agent
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# Image pull secrets for private registries
+imagePullSecrets: []
+
+# Service account configuration
+serviceAccount:
+  create: true
+  name: devops-ai-agent
+  annotations: {}
+
+# Pod annotations
+podAnnotations: {}
+
+# Pod security context
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+# Container security context
+securityContext:
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+
+# Service configuration
+service:
+  type: ClusterIP
+  port: 8080
+
+# Ingress configuration
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+  hosts:
+    - host: devops-agent.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# Resource limits
+resources:
+  requests:
+    memory: "256Mi"
+    cpu: "100m"
+  limits:
+    memory: "1Gi"
+    cpu: "500m"
+
+# Autoscaling configuration
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 80
+
+# Node selector
+nodeSelector: {}
+
+# Tolerations
+tolerations: []
+
+# Affinity rules
+affinity: {}
+
+# LLM Configuration
+llm:
+  provider: openai  # openai or ollama
+  model: gpt-4.1-mini
+  temperature: 0.1
+  # For OpenAI
+  openai:
+    apiKey: ""  # Set via secret
+    baseUrl: "https://api.openai.com/v1"
+  # For Ollama (local LLM)
+  ollama:
+    baseUrl: "http://ollama:11434"
+
+# Knowledge Base Configuration
+knowledgeBase:
+  # ChromaDB settings
+  chroma:
+    host: chromadb
+    port: 8000
+    collection: devops_knowledge
+  # PostgreSQL settings
+  postgres:
+    host: postgres
+    port: 5432
+    user: devops_agent
+    password: ""  # Set via secret
+    database: devops_knowledge
+
+# Escalation Configuration
+escalation:
+  maxRetries: 10
+  # Redis settings
+  redis:
+    host: redis
+    port: 6379
+    password: ""
+  # Slack notifications
+  slack:
+    enabled: false
+    botToken: ""  # Set via secret
+    channel: "#devops-alerts"
+  # Telegram notifications
+  telegram:
+    enabled: false
+    botToken: ""  # Set via secret
+    chatId: ""
+  # PagerDuty integration
+  pagerduty:
+    enabled: false
+    apiKey: ""  # Set via secret
+    serviceId: ""
+
+# Agent Configuration
+agent:
+  name: devops-ai-agent
+  appBranch: main
+  logLevel: INFO
+
+# External secrets (for use with External Secrets Operator)
+externalSecrets:
+  enabled: false
+  secretStore:
+    name: vault-backend
+    kind: ClusterSecretStore
+
+# Dependencies
+# Set to false if using external services
+dependencies:
+  postgresql:
+    enabled: true
+  redis:
+    enabled: true
+  chromadb:
+    enabled: true
+  ollama:
+    enabled: false  # Enable for local LLM

@@ -1,0 +1,181 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devops-ai-agent
+  labels:
+    app.kubernetes.io/name: devops-ai-agent
+    app.kubernetes.io/component: automation
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: devops-ai-agent-config
+  namespace: devops-ai-agent
+data:
+  LLM_PROVIDER: "openai"
+  LLM_MODEL: "gpt-4.1-mini"
+  LLM_TEMPERATURE: "0.1"
+  KB_CHROMA_HOST: "chromadb"
+  KB_CHROMA_PORT: "8000"
+  KB_POSTGRES_HOST: "postgres"
+  KB_POSTGRES_PORT: "5432"
+  KB_POSTGRES_USER: "devops_agent"
+  KB_POSTGRES_DB: "devops_knowledge"
+  ESCALATION_MAX_RETRIES: "10"
+  ESCALATION_REDIS_HOST: "redis"
+  ESCALATION_REDIS_PORT: "6379"
+  K8S_IN_CLUSTER: "true"
+  AGENT_LOG_LEVEL: "INFO"
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: devops-ai-agent-secrets
+  namespace: devops-ai-agent
+type: Opaque
+stringData:
+  # Replace with actual values
+  LLM_OPENAI_API_KEY: "your-openai-api-key"
+  KB_POSTGRES_PASSWORD: "your-postgres-password"
+  ESCALATION_SLACK_BOT_TOKEN: ""
+  ESCALATION_TELEGRAM_BOT_TOKEN: ""
+  ESCALATION_PAGERDUTY_API_KEY: ""
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devops-ai-agent
+  namespace: devops-ai-agent
+  labels:
+    app.kubernetes.io/name: devops-ai-agent
+    app.kubernetes.io/component: agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: devops-ai-agent
+      app.kubernetes.io/component: agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: devops-ai-agent
+        app.kubernetes.io/component: agent
+    spec:
+      serviceAccountName: devops-ai-agent
+      containers:
+        - name: agent
+          image: devops-ai-agent:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: devops-ai-agent-config
+            - secretRef:
+                name: devops-ai-agent-secrets
+          env:
+            - name: AGENT_APP_BRANCH
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "1Gi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: devops-ai-agent
+  namespace: devops-ai-agent
+  labels:
+    app.kubernetes.io/name: devops-ai-agent
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: devops-ai-agent
+    app.kubernetes.io/component: agent
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: devops-ai-agent
+  namespace: devops-ai-agent
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: devops-ai-agent
+rules:
+  # Pod operations
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list", "watch"]
+  # Deployment operations
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+  # Service operations
+  - apiGroups: [""]
+    resources: ["services", "endpoints"]
+    verbs: ["get", "list", "watch"]
+  # ConfigMap and Secret read
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets"]
+    verbs: ["get", "list", "watch"]
+  # Events for debugging
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+  # Namespace operations
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: devops-ai-agent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: devops-ai-agent
+subjects:
+  - kind: ServiceAccount
+    name: devops-ai-agent
+    namespace: devops-ai-agent
