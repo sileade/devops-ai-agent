@@ -9,7 +9,6 @@ import structlog
 
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 from config import get_settings
 from src.skills import SKILL_REGISTRY, BaseSkill, SkillResult

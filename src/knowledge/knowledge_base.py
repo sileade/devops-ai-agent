@@ -3,7 +3,6 @@ Knowledge Base for DevOps AI Agent self-learning.
 Uses ChromaDB for vector storage and PostgreSQL for metadata.
 """
 
-import json
 import hashlib
 from typing import Any
 from datetime import datetime

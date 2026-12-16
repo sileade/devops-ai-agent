@@ -266,3 +266,21 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 -   [LangChain](https://langchain.com/) for the powerful LLM framework.
 -   [ChromaDB](https://www.trychroma.com/) for making vector search accessible.
 -   The open-source community for providing the tools and inspiration.
+
+<!-- audit-2026-12-16:start -->
+## 🔎 Состояние репозитория (аудит 16.12.2026)
+
+| Параметр | Значение |
+|---|---|
+| Статус | Демонстрационный проект (публичный): DevOps-агент на Python с самообучением, эскалацией и поддержкой нескольких приложений; README прямо помечает его как пример, сгенерированный AI |
+| Стек | Python (16), TOML (1), Shell (1) |
+| Объём | 28 файлов, ~2846 строк кода |
+| CI | GitHub Actions не настроены. |
+
+### Известные проблемы и рекомендации
+
+- `deploy/docker/.env.example` содержит плейсхолдер `SLACK_BOT_TOKEN=xoxb-your-slack-bot-token` — это шаблон, не секрет.
+- Ruff: 5 неиспользуемых импортов.
+- На GitHub нет тегов (topics).
+
+<!-- audit-2026-12-16:end -->
