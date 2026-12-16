@@ -6,7 +6,7 @@ Handles escalation to humans after max retries.
 import json
 import hashlib
 from typing import Any, TYPE_CHECKING
-from datetime import datetime, timedelta
+from datetime import datetime
 from dataclasses import dataclass
 import structlog
 

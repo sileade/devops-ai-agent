@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 import structlog
 
 from config import get_settings
-from src.agent import DevOpsAgent, AgentContext, AgentResult
+from src.agent import DevOpsAgent, AgentContext
 from src.knowledge import KnowledgeBase
 from src.escalation import EscalationManager
 
